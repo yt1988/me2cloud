@@ -49,7 +49,9 @@
   })();
 </script>
 {{head}}
-<link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- No font preload. It started beside the render-blocking stylesheet and the two competed for the same pipe, so the
+     h1 waited for its styles: on a 400 kbps line the preload cost ~400 ms of first paint. The face is font-display:
+     swap, so the text paints in the fallback at once either way; the preload only made the swap itself earlier. -->
 <link rel="stylesheet" href="/assets/{{cssName}}">
 </head>
 <body>

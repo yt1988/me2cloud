@@ -154,3 +154,13 @@ Technical reasons behind choices the code does not explain, and what was measure
   the old bundle — the same shape as the VERSION 4 incident, caught by CI this time instead of by a 404. `npm test`
   locally before the push is what says `public/` matches `src/`; the egress version alone does not change the page's
   markup, so the only visible trace is the script hash a page names.
+- **The first-screen h1 waited for the stylesheet, not the font or the script (2026-11-29).** #150 item 4: desktop LCP
+  p75 read 3.0 s and 95% of desktop LCP elements were `#main>section.hero>h1`. Neither the app script nor the font
+  holds the heading back — the script runs after the first paint, and the face declares `font-display: swap`, so text
+  paints in the fallback at once. The render-blocking `assets/app.<hash>.css` is the gate. What made it worse was the
+  Geist preload in the head: it started beside the stylesheet at the same priority, both split the pipe, and the h1
+  waited ~400 ms longer for its styles. Measured on a local mirror of the live bytes, 4x CPU: 400 kbps/400 ms LCP
+  1776 → 1376 ms; 800 kbps/200 ms 1016 → 764 ms; 2 Mbps/80 ms 508 → 408 ms; a warm cache does not change (the sheet
+  is cached and the swap already happened). The preload is gone: the font now loads when the stylesheet reaches it and
+  swaps in as before. Inlining the above-the-fold rules would buy more on a cold load (~1070 ms at 400 kbps) but costs
+  ~100 ms on every warm one, since HTML is served `no-cache`; that trade is not taken here.
