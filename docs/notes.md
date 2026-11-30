@@ -172,3 +172,11 @@ Technical reasons behind choices the code does not explain, and what was measure
   `build.mjs` fills the description with the name's short form, the parenthetical's inner text where the registry has
   one, and leaves the full name to the title. The count is the page's own `endpoints.json` count, not a number in the
   text.
+- **The deploy's live check asks the page, not one file (2026-11-30).** Twice a deployment was red for the edge's sake,
+  not the build's: the check compared the served `app.<hash>.js` with the build's, and that hash does not change when
+  only the texts (`assets/l.<lang>.<hash>.js`), the styles or the markup do. It then passed on the still-old page and
+  failed on a file this deployment had deleted, a 404 gone a minute later (the `c7268244` window, and again with
+  14971ab4). It now fetches `/` and `/zh-cn/`, requires the hashed files each page names to be exactly the ones the
+  built page names — an old page names the deleted file, so the set differs — and requires every one to answer 200,
+  asking again every 10 s for 2 minutes. The set is what says the page itself was replaced; the retry is what an edge
+  cache purge needs.

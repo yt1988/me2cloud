@@ -48,20 +48,25 @@ jobs:
           [ "$(echo "$res" | jq -r .success)" = true ]
       - name: Check the live page
         run: |
-          want=$(grep -o 'app\.[0-9a-f]*\.js' public/index.html | head -1)
-          for i in 1 2 3 4 5 6; do
-            got=$(curl -fsS "https://$HOST/" | grep -o 'app\.[0-9a-f]*\.js' | head -1 || true)
-            [ "$got" = "$want" ] && break
+          # The live page must name exactly the hashed files this build names, and serve every one of them. The old
+          # check compared one file, app.<hash>.js, which does not change when only the texts, the styles or the page
+          # markup do: a deployment that changed the language file then read the still-old page, whose language file
+          # this deployment had deleted, and failed on a 404 that was gone a minute later.
+          refs() { grep -oE '/(app\.[0-9a-f]+\.js|assets/app\.[0-9a-f]+\.css|assets/l\.[a-z-]+\.[0-9a-f]+\.js)' "$1" | sort -u; }
+          check() {
+            want=$(refs "$2" || true)
+            got=$(curl -fsS "https://$HOST$1" | grep -oE '/(app\.[0-9a-f]+\.js|assets/app\.[0-9a-f]+\.css|assets/l\.[a-z-]+\.[0-9a-f]+\.js)' | sort -u || true)
+            [ "$got" = "$want" ] || { echo "$1 still serves an older page"; return 1; }
+            for f in $got; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST$f")
+              [ "$code" = 200 ] || { echo "$f, named by $1, serves $code"; return 1; }
+            done
+            echo "$1: $(echo "$got" | tr '\n' ' ')"
+          }
+          for i in $(seq 1 12); do
+            if check / public/index.html && check /zh-cn/ public/zh-cn/index.html; then exit 0; fi
+            echo "attempt $i of 12; waiting 10 s"
             sleep 10
           done
-          [ "$got" = "$want" ] || { echo "::error::https://$HOST/ serves ${got:-nothing}, expected $want"; exit 1; }
-          echo "live: $got"
-          # Every hashed file the live page names must be served: a tree that carries the page but not the file it
-          # points at (a new bundle left out of the commit) looks deployed and has no script.
-          for page in / /zh-cn/; do
-            for f in $(curl -fsS "https://$HOST$page" | grep -oE '/(app\.[0-9a-f]+\.js|assets/app\.[0-9a-f]+\.css|assets/l\.[a-z-]+\.[0-9a-f]+\.js)' | sort -u); do
-              code=$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST$f")
-              echo "$code $f"
-              [ "$code" = 200 ] || { echo "::error::$f is named by $page but serves $code"; exit 1; }
-            done
-          done
+          echo "::error::https://$HOST did not serve this build's pages and files within 2 minutes"
+          exit 1
