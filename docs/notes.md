@@ -179,4 +179,8 @@ Technical reasons behind choices the code does not explain, and what was measure
   14971ab4). It now fetches `/` and `/zh-cn/`, requires the hashed files each page names to be exactly the ones the
   built page names — an old page names the deleted file, so the set differs — and requires every one to answer 200,
   asking again every 10 s for 2 minutes. The set is what says the page itself was replaced; the retry is what an edge
-  cache purge needs.
+  cache purge needs. What it still does not prove: a change that only alters the HTML, with no new hashed file, passes
+  on the old page, because the old page names the same assets. A build stamp (the commit in every page) would close
+  that, at the price of all 230 pages changing on every build and the deploy size, the CDN cache and `npm run check`
+  moving with it, for a gap that only lasts the propagation window; it waits until a deployment is actually seen
+  serving an old page while green.
