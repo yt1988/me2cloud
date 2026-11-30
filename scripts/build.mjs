@@ -173,6 +173,10 @@ export async function build({ check = false } = {}) {
     const TN = (k, n) => d[k + "_" + PR.select(n)] ?? d[k] ?? en[k + "_" + PRen.select(n)] ?? en[k] ?? k;
     const vn = v => ((d.vendors || {})[v] || {}).name || ((en.vendors || {})[v] || {}).name || E.vendors[v].name;
     const vk = v => ((d.vendors || {})[v] || {}).kind || ((en.vendors || {})[v] || {}).kind || E.vendors[v].kind;
+    // a description has room for the name's short form: "Akamai (Linode)" is 15 characters of a 150–160 character
+    // meta description, and the provider pages' names alone would spread their descriptions over 12 characters,
+    // wider than the window a search engine shows. The registry's parenthetical keeps the name for the title.
+    const dv = v => { const m = /\(([^()]+)\)$/.exec(vn(v)); return m ? m[1] : vn(v); };
     // a region placed by country only ("Germany") shows that country's name, as on the page
     const enRegion = cc => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(cc); } catch (e) { return ""; } };
     // the browser's name for each country in this language, as on the page (Taiwan's fixed name included)
@@ -182,7 +186,7 @@ export async function build({ check = false } = {}) {
       const v = sub || null, n = v ? E.endpoints.filter(e => e.vendor === v).length : E.endpoints.length;
       const url = SITE + path(slug, sub);
       const title = v ? fill(TN("lp_title", n), { v: vn(v), n }) : T("seo_title");
-      const desc = v ? fill(TN("lp_desc", n), { v: vn(v), n }) : T("seo_desc");
+      const desc = v ? fill(TN("lp_desc", n), { v: dv(v), n }) : T("seo_desc");
       const alts = langs.map(([l, s]) => `<link rel="alternate" hreflang="${l}" href="${SITE + path(s, sub)}">`).join("\n") +
         `\n<link rel="alternate" hreflang="x-default" href="${SITE + path("", sub)}">`;
       const docs = d.docs || en.docs;

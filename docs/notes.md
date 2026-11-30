@@ -164,3 +164,11 @@ Technical reasons behind choices the code does not explain, and what was measure
   is cached and the swap already happened). The preload is gone: the font now loads when the stylesheet reaches it and
   swaps in as before. Inlining the above-the-fold rules would buy more on a cold load (~1070 ms at 400 kbps) but costs
   ~100 ms on every warm one, since HTML is served `no-cache`; that trade is not taken here.
+- **A description names the provider without its parenthetical (2026-11-30).** Bing Webmaster Tools flagged 50 pages for
+  a too-short meta description, the seven provider pages among them (57–69 Chinese characters). They now say what the
+  page is for — pick a region or data center, see which one your ISP reaches fastest, compare clouds — around the
+  page's own region count, which puts all seven inside 150–160 English characters and 75–85 Chinese ones. The names
+  alone spread them over 12 characters (`AWS` to `Akamai (Linode)`), wider than that 10-character window, so
+  `build.mjs` fills the description with the name's short form, the parenthetical's inner text where the registry has
+  one, and leaves the full name to the title. The count is the page's own `endpoints.json` count, not a number in the
+  text.
