@@ -168,7 +168,8 @@ Small commits, with a message that says what changed for the visitor. Technical 
 `public/` is generated and committed: stage it with `git add -A public`, not `git add -u`. New hashed files (an
 `app.<hash>.js`, a language's `l.<lang>.<hash>.js`) are untracked and `-u` skips them, leaving the pages pointing at a
 file that is not in the repository. `npm test` catches that, but only after the push, and the deploy has then already
-failed.
+failed. That `-A` belongs to its path: stage with it for `public/` and by name everywhere else. A bare `git add -A`
+takes whatever else the working tree holds — another session's edits, a scratch file — into the commit.
 
 ## 提交说明
 
