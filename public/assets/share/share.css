@@ -7,9 +7,9 @@
 .ms-share-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .ms-share-top h2{margin:0;font-size:17px;font-weight:650}
 .ms-share-x{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,#666);cursor:pointer}
-.ms-share-x:hover{background:color-mix(in srgb,var(--fg,#111) 8%,transparent);color:var(--fg,#111)}
+.ms-share-x:hover{background:var(--soft,#f0f0f2);background:color-mix(in srgb,var(--fg,#111) 8%,transparent);color:var(--fg,#111)}
 .ms-share-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-.ms-share-img{display:block;width:100%;height:auto;min-height:120px;border:1px solid var(--line,#8884);border-radius:10px;background:color-mix(in srgb,var(--fg,#111) 4%,transparent)}
+.ms-share-img{display:block;width:100%;height:auto;min-height:120px;border:1px solid var(--line,#8884);border-radius:10px;background:var(--soft,#f0f0f2);background:color-mix(in srgb,var(--fg,#111) 4%,transparent)}
 .ms-share-link{display:flex;gap:8px;margin-top:14px}
 .ms-share-link input{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid var(--line,#8884);border-radius:8px;background:transparent;color:inherit;font:13px 'Geist Mono',Consolas,monospace}
 .ms-share-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -29,7 +29,7 @@
 .ms-share-phone .ms-share-acts [data-a="more"]{flex:1 1 100%;order:-1}
 /* the banner above a shared result (received()) */
 .ms-recv{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 14px;padding:10px 14px;
-  border:1px solid color-mix(in srgb,var(--ink,#2563eb) 35%,var(--line,#8884));border-radius:12px;background:color-mix(in srgb,var(--ink,#2563eb) 8%,var(--bg,#fff));
+  border:1px solid var(--line,#8884);border:1px solid color-mix(in srgb,var(--ink,#2563eb) 35%,var(--line,#8884));border-radius:12px;background:var(--bg,#fff);background:color-mix(in srgb,var(--ink,#2563eb) 8%,var(--bg,#fff));
   color:var(--fg,#111);font:14px/1.45 Geist,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .ms-recv-b{flex:none;display:inline-flex;align-items:center;height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--ink,#2563eb);color:#fff;
   font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
