@@ -239,7 +239,13 @@ export function share(o) {
   // Chinese puts a space between Han and Latin ("包含 IP 地址") and none between sentences; Japanese neither
   const cjk = /^(zh|ja)/.test(lang), gap = cjk ? "" : " ";
   const space = s => lang.startsWith("zh") ? s.replace(/([一-鿿])([A-Za-z0-9])/g, "$1 $2").replace(/([A-Za-z0-9])([一-鿿])/g, "$1 $2") : s;
-  const list = keys => new Intl.ListFormat(lang, { type: "conjunction" }).format(keys.filter(k => t[k]).map(k => t[k]));
+  // Intl.ListFormat is Safari 14.1+; without the fallback the whole dialog threw on older Safari and every share
+  // showed "sharing isn't available" (#172 audit P1). The fallback is the same sentence with plain separators.
+  const list = keys => {
+    const ks = keys.filter(k => t[k]).map(k => t[k]);
+    try { return new Intl.ListFormat(lang, { type: "conjunction" }).format(ks); }
+    catch (e) { return ks.join(/^(zh|ja)/.test(lang) ? "、" : ", "); }
+  };
   const show = (o.show || []).filter(k => WHAT.includes(k)), never = (o.never || []).filter(k => WHAT.includes(k));
   let dlg = null, run = 0, blob = null, pending = null, wanted = false;
   // `<dialog>` is not in every browser the tools get (iOS Safari < 15.4, Firefox < 98, in-app WebViews). There it

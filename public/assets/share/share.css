@@ -1,5 +1,5 @@
 /* The share dialog (share.js). Colors come from the tool's own theme variables, so it follows light and dark. */
-.ms-share{box-sizing:border-box;width:min(640px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:20px;
+.ms-share{box-sizing:border-box;width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:20px;
   border:1px solid var(--line,#8884);border-radius:16px;background:var(--bg,#fff);color:var(--fg,#111);
   font:14px/1.5 Geist,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 20px 60px #0005}
 .ms-share::backdrop{background:#0008}
@@ -36,7 +36,8 @@
 .ms-recv-b:hover{filter:brightness(1.08)}
 .ms-recv-b:focus-visible{outline:2px solid var(--ink,#2563eb);outline-offset:2px}
 
-/* the dialog in a browser without <dialog>.showModal: a fixed layer over a shade (share.js openDlg) */
-.ms-share.ms-share-fb{position:fixed;inset:0;z-index:120;display:block;height:fit-content;max-height:calc(100dvh - 32px);overflow:auto;margin:auto}
-.ms-share-shade{position:fixed;inset:0;z-index:110;background:#0008}
+/* the dialog in a browser without <dialog>.showModal: a fixed layer over a shade (share.js openDlg). The z-index has
+   to clear the shell bar's 1000 (#172 audit P3), and `vh` is the fallback for browsers without `dvh` (P6). */
+.ms-share.ms-share-fb{position:fixed;inset:0;z-index:2000;display:block;height:fit-content;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;margin:auto}
+.ms-share-shade{position:fixed;inset:0;z-index:1990;background:#0008}
 html.ms-share-lock{overflow:hidden}
