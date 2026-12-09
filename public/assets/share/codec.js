@@ -23,11 +23,13 @@ export class CodecError extends Error {
   constructor(reason) { super(`codec: ${reason}`); this.name = "CodecError"; this.reason = reason; }
 }
 
-const hasStream = name => typeof globalThis[name] === "function";
+// globalThis is Safari 12.1+: a Safari 11 visitor opening a shared result would throw here before the fallback below
+const root = (() => { try { return globalThis; } catch (e) { return window; } })();
+const hasStream = name => typeof root[name] === "function";
 const tryFormat = Ctor => { try { new Ctor("deflate-raw"); return true; } catch (e) { return false; } };
 let deflateOk, inflateOk;
-export const canDeflate = () => deflateOk !== undefined ? deflateOk : (deflateOk = hasStream("CompressionStream") && tryFormat(globalThis.CompressionStream));
-export const canInflate = () => inflateOk !== undefined ? inflateOk : (inflateOk = hasStream("DecompressionStream") && tryFormat(globalThis.DecompressionStream));
+export const canDeflate = () => deflateOk !== undefined ? deflateOk : (deflateOk = hasStream("CompressionStream") && tryFormat(root.CompressionStream));
+export const canInflate = () => inflateOk !== undefined ? inflateOk : (inflateOk = hasStream("DecompressionStream") && tryFormat(root.DecompressionStream));
 
 const utf8 = s => new TextEncoder().encode(s);
 const text = b => new TextDecoder().decode(b);
