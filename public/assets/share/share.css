@@ -3,6 +3,14 @@
   border:1px solid var(--line,#8884);border-radius:16px;background:var(--bg,#fff);color:var(--fg,#111);
   font:14px/1.5 Geist,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 20px 60px #0005}
 .ms-share::backdrop{background:#0008}
+/* The dialog's colors come from the tool's theme, so its native controls (the checkbox, the text field's caret,
+   scrollbars) must follow that theme and not the OS. Without this, a light theme on a dark system drew a black
+   checkbox on the white dialog (2026-12-10). A tool marks an explicit choice with data-theme; system mode keeps
+   following prefers-color-scheme. */
+.ms-share{color-scheme:light}
+@media (prefers-color-scheme:dark){.ms-share{color-scheme:dark}}
+html[data-theme="light"] .ms-share{color-scheme:light}
+html[data-theme="dark"] .ms-share{color-scheme:dark}
 .ms-share *{box-sizing:border-box}
 .ms-share-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .ms-share-top h2{margin:0;font-size:17px;font-weight:650}
