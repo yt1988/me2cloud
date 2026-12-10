@@ -1,4 +1,4 @@
-// vendored from 1ms.dog/src/egress.js VERSION 8 (be881c8)
+// vendored from 1ms.dog/src/egress.js VERSION 9 (0405a7c)
 // One exit verdict for the whole site. docs/egress-contract.md has the rules; this file implements them.
 //
 // Every page that says 「直连 / 代理」 calls classify() with the addresses it saw and the two anchors, instead of
@@ -8,12 +8,17 @@
 //
 // Vendored copies keep this header and add the canonical commit, so `grep VERSION` finds a stale copy.
 
-export const VERSION = "8";
+export const VERSION = "9";
+
+// `globalThis` is Safari 12.1+; a default parameter is evaluated when the function is called, so `doc =
+// globalThis.document` threw ReferenceError before any dialog or page code ran on Safari 11 (and in the legacy check
+// with globalThis deleted, #176). window is always there; Node has globalThis.
+const root = typeof globalThis !== "undefined" ? globalThis : window;
 
 // Where our own probes live is deploy-time data, not repository content (docs/tool-contract.md §2): the page
 // carries `<meta name="ms-anchors" content="cn=…;intl=…">` and the values arrive from the Worker's env, so a
 // self-hosted copy gets {} and the page hides what it cannot measure. One parser for all four ms-* metas.
-export function endpoints(name, doc = globalThis.document) {
+export function endpoints(name, doc = root.document) {
   const out = {};
   const el = doc && doc.querySelector ? doc.querySelector(`meta[name="${name}"]`) : null;
   const text = (el && el.getAttribute("content")) || "";
@@ -28,7 +33,7 @@ export function endpoints(name, doc = globalThis.document) {
 
 // The two anchors: our own probes, grey-cloud, answering GET /conn with the caller's address. Both values are
 // full URLs, so a caller fetches them as they are. Nothing injected → both empty, and pathOf() says unknown-path.
-export function readAnchors(doc = globalThis.document) {
+export function readAnchors(doc = root.document) {
   const e = endpoints("ms-anchors", doc);
   return { cn: e.cn || "", intl: e.intl || "" };
 }
