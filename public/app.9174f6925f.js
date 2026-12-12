@@ -1,7 +1,8 @@
 (function() {
   "use strict";
-  const VERSION = "8";
-  function endpoints(name, doc = globalThis.document) {
+  const VERSION = "9";
+  const root = typeof globalThis !== "undefined" ? globalThis : window;
+  function endpoints(name, doc = root.document) {
     const out = {};
     const el = doc && doc.querySelector ? doc.querySelector(`meta[name="${name}"]`) : null;
     const text = el && el.getAttribute("content") || "";
@@ -13,7 +14,7 @@
     }
     return out;
   }
-  function readAnchors(doc = globalThis.document) {
+  function readAnchors(doc = root.document) {
     const e = endpoints("ms-anchors", doc);
     return { cn: e.cn || "", intl: e.intl || "" };
   }
@@ -473,9 +474,9 @@
     } catch (e) {
       return "";
     }
-    const root = u.hostname.split(".").slice(-2).join("."), letter = esc((root[0] || "?").toUpperCase()), known = FAV.get(u.origin);
+    const root2 = u.hostname.split(".").slice(-2).join("."), letter = esc((root2[0] || "?").toUpperCase()), known = FAV.get(u.origin);
     if (known === "") return `<span class="fav l" aria-hidden="true">${letter}</span>`;
-    const alt = known || root === u.hostname ? "" : "https://" + root + "/favicon.ico";
+    const alt = known || root2 === u.hostname ? "" : "https://" + root2 + "/favicon.ico";
     return `<img class="fav" src="${esc(known || u.origin + "/favicon.ico")}" data-o="${esc(u.origin)}" data-alt="${esc(alt)}" data-l="${letter}" alt="" referrerpolicy="no-referrer">`;
   }
   document.addEventListener("load", (e) => {
