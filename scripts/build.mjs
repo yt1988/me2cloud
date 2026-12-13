@@ -277,9 +277,12 @@ export async function build({ check = false } = {}) {
   X-Frame-Options: DENY
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cache-Control: public, max-age=60
 /app.*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 /assets/*
+  ! Cache-Control
   Cache-Control: public, max-age=604800
 /assets/app.*
   ! Cache-Control
@@ -294,17 +297,30 @@ export async function build({ check = false } = {}) {
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 /flags/*
+  ! Cache-Control
   Cache-Control: public, max-age=2592000
 /endpoints.json
   Access-Control-Allow-Origin: *
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/sitemap.xml
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/robots.txt
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
 /e/*
   Access-Control-Allow-Origin: *
+  ! Cache-Control
   Cache-Control: public, max-age=86400
 /llms.txt
   Access-Control-Allow-Origin: *
   Content-Type: text/plain; charset=utf-8
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
 /rules/*
   Content-Type: text/plain; charset=utf-8
+  ! Cache-Control
   Cache-Control: public, max-age=3600
 `;
 
