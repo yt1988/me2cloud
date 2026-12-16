@@ -163,16 +163,12 @@ Technical reasons behind choices the code does not explain, and what was measure
   1776 → 1376 ms; 800 kbps/200 ms 1016 → 764 ms; 2 Mbps/80 ms 508 → 408 ms; a warm cache does not change (the sheet
   is cached and the swap already happened). The preload is gone: the font now loads when the stylesheet reaches it and
   swaps in as before. Inlining the above-the-fold rules would buy more on a cold load (~1070 ms at 400 kbps) but costs
-  ~100 ms on every warm one, since HTML was then served `no-cache` (now `max-age=60`, see the next bullet); that trade
-  is not taken here.
-- **The HTML is cached for a minute (2026-12-13, #180 item 2).** #180 found m2c the only tool whose LCP p75 was over
-  2.5 s (2,544 ms; 91 loads a day, a third of them on phones; 92% of desktop loads name the hero `h1`, p75 2,768 ms).
-  The render-blocking stylesheet is still the gate; this step stops the page from being re-fetched on every visit, so
-  a visitor who comes back within the minute reuses the HTML and goes straight to the cached stylesheet and script.
-  `_headers` serves every page `public, max-age=60` from the `/*` rule, which means each later block that sets
-  `Cache-Control` of its own has to clear it first with `! Cache-Control`; without that the asset server would send two
-  values for one header. A deployment can be up to a minute old for such a visitor. Inlining the above-the-fold rules
-  is the bigger lever and is Public's call, not this change's.
+  ~100 ms on every warm one, since HTML is served `no-cache`; that trade is not taken here.
+- **The HTML is not cached for a minute (2026-12-13 experiment, rolled back 2026-12-16, #180 item 2).** The three-day
+  test served every page `public, max-age=60` from the `/*` rule of `_headers`. Cloudflare RUM showed no drop in LCP
+  p75: before, 299 loads over three days read 1,984 ms site-wide (desktop 2,160, phone 1,824); during, 350 loads read
+  1,980 ms (desktop 2,100, phone 1,860). The 2,544 ms that prompted the test was a small sample (81 loads) that read
+  high. The page is back to `no-cache` (set by the shell), and `_headers` sets no `Cache-Control` on `/*`.
 - **A description names the provider without its parenthetical (2026-11-30).** Bing Webmaster Tools flagged 50 pages for
   a too-short meta description, the seven provider pages among them (57–69 Chinese characters). They now say what the
   page is for — pick a region or data center, see which one your ISP reaches fastest, compare clouds — around the
