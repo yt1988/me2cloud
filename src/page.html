@@ -1023,6 +1023,7 @@
     const reasons = V.reasons.map(r => {
       if (r.k === "r_dc") return t("r_dc", { org: esc(r.org || "") + (r.asn ? " (AS" + r.asn + ")" : "") });
       if (r.k === "r_vpn") return t("r_vpn", { org: esc(r.org || "") + (r.asn ? " (AS" + r.asn + ")" : "") });
+      if (r.k === "r_proxy") return t("r_proxy", { org: esc(r.org || "") + (r.asn ? " (AS" + r.asn + ")" : "") });
       if (r.k === "r_warp") return t("r_warp");
       if (r.k === "r_tz") return t("r_tz", { a: esc(country(r.home)), b: esc(country(r.cc)) });
       if (r.k === "r_rtc") return t("r_rtc", { a: esc(r.ip), b: esc(N.ip) });

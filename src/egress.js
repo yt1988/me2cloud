@@ -1,4 +1,4 @@
-// vendored from 1ms.dog/src/egress.js VERSION 9 (0405a7c)
+// vendored from 1ms.dog/src/egress.js VERSION 10 (5f7b5cf)
 // One exit verdict for the whole site. docs/egress-contract.md has the rules; this file implements them.
 //
 // Every page that says 「直连 / 代理」 calls classify() with the addresses it saw and the two anchors, instead of
@@ -8,7 +8,7 @@
 //
 // Vendored copies keep this header and add the canonical commit, so `grep VERSION` finds a stale copy.
 
-export const VERSION = "9";
+export const VERSION = "10";
 
 // `globalThis` is Safari 12.1+; a default parameter is evaluated when the function is called, so `doc =
 // globalThis.document` threw ReferenceError before any dialog or page code ran on Safari 11 (and in the legacy check
@@ -59,8 +59,8 @@ export function servers(value) {
 export const GROUP_ANCHOR = { cn: "cn", intl: "intl", ai: "intl", web: "intl", stack: "intl", udp: null };
 
 // Data centres and VPN brands: the three tool lists merged. A match is a reading, not proof.
-export const DC_RE = /amazon|google|microsoft|azure|digitalocean|vultr|choopa|constant company|linode|akamai|ovh|hetzner|oracle|alibaba|aliyun|tencent|huawei|m247|datacamp|cloudflare|leaseweb|contabo|hostinger|it7|racknerd|colocrossing|psychz|zenlayer|g-core|gcore|hostwinds|scaleway|ionos|kamatera|upcloud|bandwagon|dmit|cogent|quadranet|servers\.com|packet|equinix|fastly|cdn77|datapacket|tzulo|hostdare|greencloud|nexeon|frantech|buyvm|ucloud|kingsoft|baidu cloud|bytedance|volcano|fastnet data|hosting|\bvps\b|data ?cent/i;
-export const DC_ASN = new Set([16509, 14618, 15169, 396982, 8075, 8068, 13335, 209242, 54113, 45102, 37963, 45090, 132203, 55990, 14061, 20473, 63949, 16276, 24940, 31898, 9009, 212238, 20940, 19527]);
+export const DC_RE = /amazon|google|microsoft|azure|digitalocean|vultr|choopa|constant company|linode|akamai|ovh|hetzner|oracle|alibaba|aliyun|tencent|huawei|m247|datacamp|cloudflare|leaseweb|contabo|hostinger|it7|racknerd|colocrossing|psychz|zenlayer|g-core|gcore|hostwinds|scaleway|ionos|kamatera|upcloud|bandwagon|dmit|cogent|quadranet|servers\.com|packet|equinix|fastly|cdn77|datapacket|tzulo|hostdare|greencloud|nexeon|frantech|buyvm|ucloud|kingsoft|baidu cloud|bytedance|volcano|fastnet data|hosthatch|hosting|\bvps\b|data ?cent/i;
+export const DC_ASN = new Set([16509, 14618, 15169, 396982, 8075, 8068, 13335, 209242, 54113, 45102, 37963, 45090, 132203, 55990, 14061, 20473, 63949, 16276, 24940, 31898, 9009, 212238, 20940, 19527, 63473]);
 export const VPN_RE = /mullvad|proton ?vpn|proton ag|\bnordvpn\b|expressvpn|surfshark|private internet access|\bpia\b|windscribe|ipvanish|cyberghost|purevpn|vyprvpn|tunnelbear|hide\.?me|azirevpn|perfect privacy|\bivpn\b|\bovpn\b|airvpn|torguard|hotspot shield|zenmate|privatevpn|ivacy|atlas vpn|mozilla vpn|hide my ass|\bhma\b/i;
 
 // Countries whose AI services refuse a visitor. Kept here so every page agrees.
@@ -94,10 +94,58 @@ const mostSeen = list => {
   return [...n].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0]?.[0] ?? null;
 };
 
-// answers: [{ id, group, ip, org, asn, family }]
+// answers: [{ id, group, ip, org, asn, family, network?, networkType?, companyType?, privacy?, isHosting?, vpn?, isMobile? }]
 // anchors: { cn: "<ip>", intl: "<ip>" } (missing when a probe could not answer)
 // Returns exits in a stable order: direct before proxy, then by how many probes saw them.
-export function groupExits(answers) {
+
+// Layer 1 — the network the exit itself owns, from ownership data, never from which anchor it follows.
+// Explicit classification data from the caller wins (e.g. an IP lookup's ASN/company type or privacy flags);
+// the shared lists are the fallback; anything not positively identified stays unknown, never "direct".
+const PROXY_NET = new Set(["hosting", "vpn", "proxy"]);
+export const isProxyNetwork = net => PROXY_NET.has(net);
+export function networkOf(exit, { warp = "" } = {}) {
+  const org = exit.org || "";
+  const asn = exit.asn == null || exit.asn === "" ? null : (Number(exit.asn) || exit.asn);
+  const pr = exit.privacy || {};
+  const explicit = exit.network;
+  if (["hosting", "vpn", "proxy", "isp", "mobile", "unknown"].includes(explicit)) return { network: explicit, why: exit.networkWhy || explicit };
+  if (exit.vpn || pr.vpn || VPN_RE.test(org)) return { network: "vpn", why: "vpn" };
+  // Cloudflare's WARP is a VPN path even when its ASN/company is a hosting network.
+  if (Number(asn) === 13335 && warp && warp !== "off") return { network: "vpn", why: "warp" };
+  if (pr.proxy || pr.tor || pr.relay) return { network: "proxy", why: pr.proxy ? "proxy" : pr.tor ? "tor" : "relay" };
+  if (exit.isHosting || pr.hosting || exit.networkType === "hosting" || exit.companyType === "hosting"
+      || Number(asn) === 13335 || DC_ASN.has(Number(asn)) || DC_RE.test(org)) return { network: "hosting", why: "dc" };
+  if (exit.isMobile || exit.networkType === "mobile" || exit.companyType === "mobile") return { network: "mobile", why: "mobile" };
+  if (exit.networkType === "isp" || exit.companyType === "isp") return { network: "isp", why: "isp" };
+  if (!org && !exit.asn) return { network: "unknown", why: "no-geo" };
+  return { network: "unknown", why: "unclassified" };
+}
+
+// Parse the classification part of an IPinfo lookup (the widget/demo response): ASN/company type and privacy flags.
+// It returns the caller's raw ownership fields, not a finished network, so a caller can still apply WARP on top.
+export function fromIpinfo(payload) {
+  const d = payload && payload.data;
+  if (!d || !d.ip) return null;
+  const pr = d.privacy || {};
+  const org = String(d.org || "");
+  return {
+    ip: d.ip,
+    cc: /^[A-Z]{2}$/.test(d.country || "") ? d.country : "",
+    city: d.city || "",
+    asn: Number((/^AS(\d+)/.exec(org) || [])[1]) || null,
+    org: org.replace(/^AS\d+\s*/, ""),
+    networkType: (d.asn && d.asn.type) || "",
+    companyType: (d.company && d.company.type) || "",
+    privacy: { vpn: !!pr.vpn, proxy: !!pr.proxy, tor: !!pr.tor, relay: !!pr.relay, hosting: !!pr.hosting },
+    isHosting: d.is_hosting === true || pr.hosting === true,
+    isMobile: d.is_mobile === true,
+  };
+}
+
+// Layer 2 — the proxy/path evidence on top of the network. A hosting/VPN/proxy network is a proxy exit. A non-proxy
+// network is called direct only when another proxy exit exists and this one is the local path (UDP/CN/own-CN/stack
+// probe groups); every other non-proxy exit is unknown, because a residential proxy exits from an ISP network too.
+export function groupExits(answers, { warp = "" } = {}) {
   const by = new Map();
   for (const a of answers || []) {
     if (!a || !a.ip || a.ip === "::" || a.ip === "0.0.0.0") continue;
@@ -106,11 +154,34 @@ export function groupExits(answers) {
     if (!e) by.set(key, e = { key, ip: a.ip, org: "", asn: null, groups: new Set(), seenBy: [], v4: null, v6: null });
     if (a.org && !e.org) e.org = a.org;
     if (a.asn && !e.asn) e.asn = Number(a.asn) || a.asn;
+    if (a.network && !e.network) { e.network = a.network; e.networkWhy = a.networkWhy || a.network; }
+    if (a.networkType && !e.networkType) e.networkType = a.networkType;
+    if (a.companyType && !e.companyType) e.companyType = a.companyType;
+    if (a.privacy && !e.privacy) e.privacy = a.privacy;
+    if (a.isHosting && !e.isHosting) e.isHosting = true;
+    if (a.isMobile && !e.isMobile) e.isMobile = true;
+    if (a.vpn && !e.vpn) e.vpn = true;
     e.groups.add(a.group);
     e.seenBy.push(a.id);
     if (a.ip.includes(":")) e.v6 ||= a.ip; else e.v4 ||= a.ip;
   }
-  return [...by.values()];
+  const exits = [...by.values()];
+  const nets = exits.map(e => networkOf(e, { warp }));
+  const hasProxy = nets.some(n => isProxyNetwork(n.network));
+  exits.forEach((e, i) => {
+    const n = nets[i];
+    e.network = n.network;
+    e.networkWhy = n.why;
+    if (isProxyNetwork(n.network)) {
+      e.kind = "proxy"; e.why = n.network === "vpn" ? (n.why === "warp" ? "warp" : "vpn") : n.network === "proxy" ? "proxy" : "dc";
+      e.evidence = [n.network];
+    } else if (hasProxy && [...e.groups].some(g => g === "udp" || g === "cn" || g === "owncn" || g === "stack")) {
+      e.kind = "direct"; e.why = "local-path"; e.evidence = ["local-path"];
+    } else {
+      e.kind = "unknown"; e.why = n.network === "unknown" ? n.why : "unverified"; e.evidence = [];
+    }
+  });
+  return exits;
 }
 
 // Which anchor an exit follows: "cn", "intl", "both", "other" (none, with anchors in hand) or
@@ -126,13 +197,14 @@ export function pathOf(exit, anchors = {}) {
 }
 
 export function kindOf(exit, { warp = "" } = {}) {
-  const org = exit.org || "";
-  if (VPN_RE.test(org)) return { kind: "proxy", why: "vpn" };
-  // Cloudflare's own ASN is a proxy exit either way; WARP on is the more precise reason, so it comes first.
-  if (Number(exit.asn) === 13335 && warp && warp !== "off") return { kind: "proxy", why: "warp" };
-  if (DC_ASN.has(Number(exit.asn)) || DC_RE.test(org)) return { kind: "proxy", why: "dc" };
-  if (!org && !exit.asn) return { kind: "unknown", why: "no-geo" };
-  return { kind: "direct", why: "residential" };
+  const net = networkOf(exit, { warp });
+  if (isProxyNetwork(net.network)) {
+    return { kind: "proxy", why: net.network === "vpn" ? (net.why === "warp" ? "warp" : "vpn") : net.network === "proxy" ? "proxy" : "dc", network: net.network };
+  }
+  // per-exit annotation from groupExits (when present) carries the local-path evidence; a bare exit has none
+  const evidence = exit.kind || (exit.core && exit.core.kind);
+  if (evidence === "direct") return { kind: "direct", why: "local-path", network: net.network };
+  return { kind: "unknown", why: net.network === "unknown" ? net.why : "unverified", network: net.network };
 }
 
 // classify(): the one entry point.
@@ -143,14 +215,14 @@ export function kindOf(exit, { warp = "" } = {}) {
 //   cc       the exit's country code, when the page knows it
 //   mode     "multi" (default) or "single"
 export function classify({ answers = [], anchors = {}, warp = "", tz = "", cc = "", rtc = "", mode = "multi" } = {}) {
-  const exits = groupExits(answers).map(e => ({
+  const exits = groupExits(answers, { warp }).map(e => ({
     ...e,
     groups: [...e.groups],
     seenBy: [...new Set(e.seenBy)],
     path: pathOf(e, anchors),
-    ...kindOf(e, { warp }),
   }));
-  exits.sort((a, b) => (a.kind === "proxy") - (b.kind === "proxy") || b.seenBy.length - a.seenBy.length || String(a.key).localeCompare(String(b.key)));
+  const rank = e => e.kind === "direct" ? 0 : e.kind === "unknown" ? 1 : 2;
+  exits.sort((a, b) => rank(a) - rank(b) || b.seenBy.length - a.seenBy.length || String(a.key).localeCompare(String(b.key)));
   const pick = g => exits.find(e => e.groups.includes(g));
   const cnExit = pick("cn"), intlExit = pick("intl") || pick("ai") || pick("web") || pick("stack");
   const reasons = [];
@@ -164,8 +236,8 @@ export function classify({ answers = [], anchors = {}, warp = "", tz = "", cc = 
   if (mode === "single") {
     const primary = intlExit || cnExit || exits[0] || null;
     if (!primary) return { exits, primary: null, verdict: "unknown", reasons };
-    if (primary.kind === "proxy" && primary.why !== "anchor") {
-      reasons.unshift({ k: primary.why === "vpn" ? "r_vpn" : primary.why === "warp" ? "r_warp" : "r_dc", org: primary.org, asn: primary.asn });
+    if (primary.kind === "proxy") {
+      reasons.unshift({ k: primary.why === "vpn" ? "r_vpn" : primary.why === "proxy" ? "r_proxy" : primary.why === "warp" ? "r_warp" : "r_dc", org: primary.org, asn: primary.asn });
     }
     // Single-stack probes are compared with the reference exit of their own family: a dual-stack line
     // has a v4 and a v6 address and they are never equal, so comparing the two families to each other
@@ -181,7 +253,7 @@ export function classify({ answers = [], anchors = {}, warp = "", tz = "", cc = 
       reasons.push({ k: "r_rtc", ip: rtc });
     }
     const verdict = primary.kind === "proxy" || reasons.some(r => r.k === "r_tz" || r.k === "r_rtc" || r.k === "r_fam")
-      ? "proxy" : primary.kind === "unknown" ? "unknown" : "direct";
+      ? "proxy" : primary.kind === "direct" ? "direct" : "unknown";
     return { exits, primary, verdict, reasons };
   }
 
